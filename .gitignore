@@ -1,0 +1,21 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# Local secrets and environment
+.env
+.env.*
+*.pem
+.spike-token
+.spike-url
+
+# Raw API captures from live test sites (contain site and account identifiers)
+spikes/**/evidence/*.json
+spikes/**/evidence/spike-day1.md
+
+# OS / editor noise
+.DS_Store
+.idea/
+.vscode/
+*.log
