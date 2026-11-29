@@ -1,0 +1,21 @@
+{
+  "name": "kit-rerun-spike",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Throwaway day-1 spike: can a Jira-required multi-product Forge app copy and rewrite Confluence pages?",
+  "main": "src/index.js",
+  "scripts": {
+    "forge": "forge"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/bridge": "^7.4.0",
+    "@forge/kvs": "^2.1.3",
+    "@forge/react": "^12.6.0",
+    "@forge/resolver": "^2.0.2",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@forge/cli": "14.2.0"
+  }
+}

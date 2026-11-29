@@ -1,0 +1,44 @@
+modules:
+  jira:issueAction:
+    - key: kit-spike-action
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Kit spike (asUser tests)
+  webtrigger:
+    - key: kit-spike-trigger
+      function: trigger
+      response:
+        type: dynamic
+  function:
+    - key: resolver
+      handler: index.resolverHandler
+    - key: trigger
+      handler: index.triggerHandler
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+app:
+  runtime:
+    name: nodejs22.x
+  id: ari:cloud:ecosystem::app/7feccb55-4060-4fe5-bd79-b5d4b9cbe540
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - storage:app
+    - read:confluence-content.all
+    - write:confluence-content
+    - read:confluence-space.summary
+    - read:confluence-content.summary
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - read:content.metadata:confluence
