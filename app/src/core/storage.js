@@ -234,14 +234,18 @@ export function rewriteTitle(title, opts = {}) {
  * change? Implemented by running the rewriter in dry-run mode against the template
  * key set, so "what is left" and "what we rewrite" can never disagree.
  */
-export function scanStorage(xml, { templateKeys, baseUrl, where } = {}) {
+export function scanStorage(xml, { templateKeys, baseUrl, where, ignoreKeys = [] } = {}) {
   const probe = Object.fromEntries([...templateKeys].map((k) => [k, k]));
+  const ignore = new Set([...ignoreKeys].map((k) => String(k).toUpperCase()));
   const { report } = rewriteStorage(xml, { keyMap: probe, baseUrl, where, rewritePlainText: true });
+  // Variables are reported by findVariables/plan, not here: a scan has no variable values.
+  const refs = report.filter((r) => r.kind !== 'variable' || r.status === 'not-rewritten');
   return {
-    leaks: report.filter((r) => r.status === 'rewritten' && r.kind !== 'variable'),
-    notRewritten: report.filter((r) => r.status === 'not-rewritten'),
-    flagged: report.filter((r) => r.status === 'flagged'),
-    kept: report.filter((r) => r.status === 'kept'),
+    leaks: refs.filter((r) => r.status === 'rewritten'),
+    notRewritten: refs.filter((r) => r.status === 'not-rewritten'),
+    flagged: refs.filter((r) => r.status === 'flagged'),
+    // References to issues outside the kit. Keys created by this run (ignoreKeys) are not "outside".
+    kept: refs.filter((r) => r.status === 'kept' && !ignore.has(String(r.from).toUpperCase())),
   };
 }
 

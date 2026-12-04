@@ -50,6 +50,17 @@ describe('rewriteStorage on a page copied by Confluence (live capture)', () => {
     expect(scan.notRewritten.map((r) => r.from)).toEqual(['MSD-27']);
   });
 
+  it('does not count keys created by the run as references outside the kit', () => {
+    const newKeys = Object.values(KEY_MAP);
+    const scan = scanStorage(xml, { templateKeys: TEMPLATE_KEYS, baseUrl: BASE, ignoreKeys: newKeys });
+    expect(scan.kept.map((r) => r.from)).toEqual(['MSD-36']);
+  });
+
+  it('does not report variables as kept references', () => {
+    const scan = scanStorage('<p>{{CITY}} store</p>', { templateKeys: TEMPLATE_KEYS });
+    expect(scan.kept).toEqual([]);
+  });
+
   it('the leak check finds every reference before the rewrite', () => {
     const scan = scanStorage(input, { templateKeys: TEMPLATE_KEYS, baseUrl: BASE });
     expect(scan.leaks.length).toBeGreaterThanOrEqual(9);
