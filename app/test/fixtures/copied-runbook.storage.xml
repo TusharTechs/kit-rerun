@@ -1,0 +1,9 @@
+<h2>Runbook for {{STORE}} ({{CITY}})</h2>
+<p>R1 single-issue macro:</p><ac:structured-macro ac:name="jira" ac:schema-version="1" ac:macro-id="7268b192-3a34-46d9-b1dd-1ac8a955269f"><ac:parameter ac:name="key">MSD-20</ac:parameter></ac:structured-macro>
+<p>R2 JQL table:</p><ac:structured-macro ac:name="jira" ac:schema-version="1" ac:macro-id="87ceccd2-01ff-445b-bae5-dd649cc87a93"><ac:parameter ac:name="maximumIssues">20</ac:parameter><ac:parameter ac:name="jqlQuery">parent = MSD-19 ORDER BY duedate</ac:parameter></ac:structured-macro>
+<p>R3 JQL with function: </p><ac:structured-macro ac:name="jira" ac:schema-version="1" ac:macro-id="6fef555b-fdc2-438f-b7a8-de9a25463273"><ac:parameter ac:name="maximumIssues">20</ac:parameter><ac:parameter ac:name="jqlQuery">issue in linkedIssues(&quot;MSD-21&quot;) OR key in (MSD-22, MSD-23)</ac:parameter></ac:structured-macro>
+<p>R4 hyperlink: <a href="https://example.atlassian.net/browse/MSD-24">MSD-24 task</a></p>
+<p>R5 inline card: <a href="https://example.atlassian.net/browse/MSD-25" data-card-appearance="inline">https://example.atlassian.net/browse/MSD-25</a></p>
+<p>R7 plain text: see MSD-26</p>
+<ac:structured-macro ac:name="code" ac:schema-version="1" ac:macro-id="bed2f456-5bdf-4f39-91f8-7350c854eeee"><ac:plain-text-body><![CDATA[R8 code block MSD-27]]></ac:plain-text-body></ac:structured-macro>
+<p>R11 outside the kit: <a href="https://example.atlassian.net/browse/MSD-36">MSD-36</a></p>
