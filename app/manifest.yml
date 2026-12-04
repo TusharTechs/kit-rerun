@@ -14,9 +14,15 @@ modules:
       render: native
       resolver:
         function: ui
+  scheduledTrigger:
+    - key: purge-stale-plans
+      function: purge
+      interval: hour
   function:
     - key: ui
       handler: index.handler
+    - key: purge
+      handler: index.purge
 resources:
   - key: run-dialog
     path: src/frontend/run.jsx

@@ -83,3 +83,8 @@ resolver.define('sampleIssues', safe(async ({ payload }) => createSampleIssues(p
 resolver.define('sampleRunbook', safe(async ({ payload }) => createSampleRunbook(payload)));
 
 export const handler = resolver.getDefinitions();
+
+// Hourly: abandoned plans hold assignee account ids, so they must not outlive the cleanup window.
+export const purge = async () => {
+  await store.purgeStalePlans();
+};

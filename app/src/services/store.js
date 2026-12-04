@@ -61,9 +61,11 @@ export async function recordHistory(run) {
 
 export const history = async () => (await kvs.get('history')) || [];
 
-const STALE_MS = 24 * 60 * 60 * 1000;
+// Runs normally finish within minutes. With the hourly purge, an abandoned plan is gone
+// well inside 24 hours.
+const STALE_MS = 12 * 60 * 60 * 1000;
 
-/** Delete plans of runs that were abandoned more than 24 hours ago. */
+/** Delete plans of runs left unfinished for more than 12 hours, and mark those runs abandoned. */
 export async function purgeStalePlans(now = Date.now()) {
   const list = await history();
   let changed = false;

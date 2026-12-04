@@ -1,7 +1,7 @@
 # Testing
 
 ## Automated (`cd app && npm run test:tz`)
-77 tests, run under both `Asia/Kolkata` and `UTC`.
+80 tests, run under both `Asia/Kolkata` and `UTC`.
 
 | Suite | What it covers |
 |---|---|
@@ -9,6 +9,7 @@
 | `jql.test.js` | Loss-less lexing of arbitrary strings. Rewriting bare and quoted keys and keys inside functions. Case-insensitive matching. External keys kept. Ranges and text searches flagged. Idempotence |
 | `storage.test.js` | Golden tests on page bodies captured from a live site (a copied runbook, and the same page after a Confluence editor save). Every reference shape. Byte-for-byte preservation when nothing changes. Variable escaping. Property tests: rewrite → scan finds no leaks; keys outside the kit are never changed |
 | `plan.test.js` | Preview contents: items, dates, titles, references, warnings and errors. Restricted pages. Undeclared variables. Plan id stability. ADF descriptions. The run state machine |
+| `store.test.js` | Plans of unfinished runs are deleted after 12 hours and the run marked abandoned; finished runs are left alone; every chunk of a large plan is removed |
 | `runner.test.js` | Whole runs against an in-memory Jira and Confluence (`test/helpers/fake-site.js`), including injected failures: a lost bulk-create response, a lost copy response, rejected fields, unreadable pages, a changed template, a concurrent run, and an existing instance |
 
 ## Live checks on a Forge demo site (2026-12-04)

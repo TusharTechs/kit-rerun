@@ -238,7 +238,7 @@ function Result({ run }) {
   if (run.status === 'ABANDONED') {
     return (
       <SectionMessage appearance="warning" title={`Run ${run.id} was abandoned`}>
-        <Text>It was left unfinished for more than a day, so its plan was deleted.</Text>
+        <Text>It was left unfinished for more than 12 hours, so its plan was deleted.</Text>
         <Text>Anything it created is labelled kitrerun-{run.id.toLowerCase()} so it can be found and cleaned up.</Text>
       </SectionMessage>
     );
