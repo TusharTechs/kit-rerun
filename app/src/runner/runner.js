@@ -3,7 +3,7 @@
 // poll, a couple of page rewrites…), saves the ledger and returns progress. All writes
 // run as the approving user. Every step is safe to repeat.
 
-import { buildPlan } from '../core/plan.js';
+import { buildPlan, instanceTitle } from '../core/plan.js';
 import { newRunId, transition, PHASE_LABELS } from '../core/run-state.js';
 import { rewriteStorage, rewriteTitle, scanStorage } from '../core/storage.js';
 import { rewriteAdf, scanAdf } from '../core/adf.js';
@@ -57,9 +57,11 @@ export async function preview(epicKey, params, { today } = {}) {
       plan.context.targetSpaceId = dest.spaceId;
       plan.context.targetParentTitle = dest.title;
       for (const pg of plan.pages.filter((x) => !x.restricted)) {
-        const copiedTitle = copiedTitleFor(pg.title, plan.params);
-        if ((await conf.pagesByTitle(dest.spaceId, copiedTitle)).length) {
-          plan.errors.push(`A page called "${copiedTitle}" already exists in the destination space. Use a different instance name.`);
+        const titles = [...new Set([copiedTitleFor(pg.title, plan.params), pg.newTitle])];
+        let clash = null;
+        for (const t of titles) if ((await conf.pagesByTitle(dest.spaceId, t)).length) { clash = t; break; }
+        if (clash) {
+          plan.errors.push(`A page called "${clash}" already exists in the destination space. Use a different instance name.`);
           break;
         }
       }
@@ -70,10 +72,7 @@ export async function preview(epicKey, params, { today } = {}) {
   return { plan, snapshot };
 }
 
-function copiedTitleFor(title, params) {
-  if (params.titleSearch && title.includes(params.titleSearch)) return title.split(params.titleSearch).join(params.instanceName);
-  return `${params.instanceName}: ${title}`;
-}
+const copiedTitleFor = (title, params) => instanceTitle(title, params);
 
 // ---------- approve ----------
 
@@ -380,23 +379,26 @@ async function rewritePage(pageId, run, plan, attempt = 1) {
   const opts = { keyMap: run.ledger.itemMap, variables: plan.params.variables, baseUrl: plan.context.baseUrl, rewritePlainText: plan.params.rewritePlainText, where: page.title };
   const body = rewriteStorage(page.body?.storage?.value || '', opts);
   const title = rewriteTitle(page.title, opts);
-  const rewritten = [...body.report, ...title.report].filter((r) => r.status === 'rewritten').length;
+  const changes = [...body.report, ...title.report].filter((r) => r.status === 'rewritten');
+  const rewritten = changes.length;
+  const references = changes.filter((r) => r.kind !== 'variable').length;
   const result = {
     newPageId: pageId,
     title: title.title,
-    rewritten,
+    rewritten: references,
+    changes: rewritten,
     notRewritten: body.report.filter((r) => r.status === 'not-rewritten').length,
     kept: body.report.filter((r) => r.status === 'kept').length,
     flagged: body.report.filter((r) => r.status === 'flagged').length,
   };
-  if (!rewritten) return { ...result, state: 'unchanged' };
+  if (!rewritten && title.title === page.title) return { ...result, state: 'unchanged' };
   try {
     await conf.updatePage({
       id: pageId,
       title: title.title,
       storage: body.xml,
       version: (page.version?.number || 1) + 1,
-      message: `Kit Rerun ${run.id}: ${rewritten} reference${rewritten === 1 ? '' : 's'} updated`,
+      message: `Kit Rerun ${run.id}: ${references} reference${references === 1 ? '' : 's'} updated`,
     });
     return { ...result, state: 'rewritten' };
   } catch (e) {

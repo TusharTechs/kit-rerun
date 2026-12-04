@@ -15,6 +15,7 @@ const PHASES = [
 ];
 const ORDER = ['APPROVED', 'CREATING', 'LINKING', 'COPYING', 'REWRITING', 'CHECKING', 'DONE'];
 const TERMINAL = ['DONE', 'FAILED'];
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const FLAG_TEXT = {
   'template-date-on-non-working-day': 'moved off a non-working day',
@@ -56,8 +57,8 @@ function Form({ ctx, params, setParams, onPreview, busy }) {
 
       <Stack space="space.050">
         <Label labelFor="instance">Instance name</Label>
-        <Textfield id="instance" defaultValue={params.instanceName} placeholder="Store 212" onChange={(e) => set({ instanceName: e.target.value })} />
-        <Text size="small">Replaces "KIT" in the epic and page titles.</Text>
+        <Textfield id="instance" defaultValue={params.instanceName} placeholder="e.g. Store 212 or Release 2.1" onChange={(e) => set({ instanceName: e.target.value })} />
+        <Text size="small">Replaces "KIT" in the epic and page titles, or is added in front of titles without it.</Text>
       </Stack>
 
       {ctx.variables.length > 0 && (
@@ -153,7 +154,7 @@ function Preview({ plan, onBack, onApprove, busy }) {
     <Stack space="space.200">
       <Text>
         Plan for <Strong>{plan.params.instanceName}</Strong>: {plan.counts.items} work items, anchor {plan.anchor.from} → {plan.anchor.to}
-        {plan.counts.pages ? `, ${plan.counts.pages} pages, ${plan.counts.references} references to rewrite` : ''}. Nothing has been written yet.
+        {plan.counts.pages ? `, ${plural(plan.counts.pages, 'page')}, ${plural(plan.counts.references, 'reference')} to rewrite` : ''}. Nothing has been written yet.
       </Text>
       <Errors list={plan.errors} />
       {plan.warnings.length > 0 && (
@@ -254,7 +255,7 @@ function Result({ run }) {
     <Stack space="space.200">
       <SectionMessage appearance={leak && leak.leaks === 0 ? 'success' : 'warning'} title={`${run.instanceName} is ready`}>
         <Text>
-          {run.progress.items.done} work items created{run.hasRunbook ? `, ${run.progress.pages.total} runbook pages copied, ${r.references} references updated` : ''}.
+          {plural(run.progress.items.done, 'work item')} created{run.hasRunbook ? `, ${plural(run.progress.pages.total, 'runbook page')} copied, ${plural(r.references, 'reference')} updated` : ''}.
         </Text>
         {leak && (
           <Text>

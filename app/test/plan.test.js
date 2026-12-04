@@ -147,3 +147,14 @@ describe('run state', () => {
     expect(digest({ a: 1, b: [1, 2] })).toBe(digest({ b: [1, 2], a: 1 }));
   });
 });
+
+describe('instance titles', () => {
+  it('prefixes the instance name when a title has no KIT marker, for epic and pages alike', () => {
+    const s = snapshot({ epic: { key: 'MOBL-2', summary: 'Mobile App Authentication', duedate: '2024-07-08' } });
+    s.pages[0].title = 'Requirements List';
+    const p = buildPlan(s, { ...PARAMS, instanceName: 'Release 2.1' });
+    expect(p.items[0].newSummary).toBe('Release 2.1: Mobile App Authentication');
+    expect(p.pages[0].newTitle).toBe('Release 2.1: Requirements List');
+    expect(p.pages[1].newTitle).toBe('Release 2.1: Supplier checklist');
+  });
+});

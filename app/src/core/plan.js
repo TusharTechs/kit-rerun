@@ -39,7 +39,7 @@ export function buildPlan(snapshot, params) {
     return redate(value, oldAnchor, p.newAnchor, { mode: p.mode, weekend: p.weekend, today: p.today });
   };
 
-  const titleOf = (s) => (p.titleSearch && s.includes(p.titleSearch) ? s.split(p.titleSearch).join(p.instanceName) : s);
+  const titleOf = (s) => instanceTitle(s, p);
   const fill = (s) => String(s).replace(/\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g, (w, n) => (n in p.variables ? String(p.variables[n]) : w));
 
   const planItem = (it, isEpic = false) => ({
@@ -122,6 +122,17 @@ export function buildPlan(snapshot, params) {
   };
   plan.digest = digest({ items: plan.items, pages: plan.pages.map(({ id, newTitle, references }) => ({ id, newTitle, references })), params: p });
   return plan;
+}
+
+/**
+ * The title a copied page or new epic gets: the title marker (default "KIT") replaced by
+ * the instance name, or the instance name as a prefix when the marker is absent. This
+ * mirrors the title options passed to Confluence's page tree copy.
+ */
+export function instanceTitle(title, { titleSearch, instanceName }) {
+  const s = String(title);
+  if (titleSearch && s.includes(titleSearch)) return s.split(titleSearch).join(instanceName);
+  return `${instanceName}: ${s}`;
 }
 
 function strip(r) {
