@@ -156,7 +156,7 @@ npm run test:tz    # the same suite under Asia/Kolkata and UTC
 
 | Path | Contents |
 |---|---|
-| `app/manifest.yml` | Forge manifest: `jira:issueAction` (Run kit), `jira:adminPage`, Jira required and Confluence optional |
+| `app/manifest.yml` | Forge manifest: `jira:issueAction` (Run kit), `jira:adminPage`, an hourly cleanup trigger, Jira required and Confluence optional |
 | `app/src/core/` | Pure engine: dates, JQL, storage-format and ADF rewriting, planner, run state |
 | `app/src/services/` | Jira and Confluence clients (as the user) and Forge storage |
 | `app/src/runner/` | Template snapshot, resumable runner, sample kit loader |
@@ -174,6 +174,9 @@ npx forge deploy -e development
 npx forge install --site <your-site>.atlassian.net --product jira -e development
 npx forge install --site <your-site>.atlassian.net --product confluence -e development
 ```
+
+## Privacy
+Kit Rerun makes no calls outside Atlassian and keeps no account ids after a run. A run's plan includes the template's assignees, so it is deleted when the run finishes. Plans of runs left unfinished are removed by an hourly trigger after 12 hours. See [PRIVACY.md](PRIVACY.md).
 
 ## Limits
 - Up to 500 work items and 50 runbook pages per run.
