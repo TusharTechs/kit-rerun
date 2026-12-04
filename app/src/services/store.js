@@ -12,6 +12,12 @@ export async function putLarge(key, value) {
   await kvs.set(`${key}:parts`, parts);
 }
 
+export async function deleteLarge(key) {
+  const parts = await kvs.get(`${key}:parts`);
+  for (let i = 0; i < (parts || 0); i += 1) await kvs.delete(`${key}:${i}`);
+  await kvs.delete(`${key}:parts`);
+}
+
 export async function getLarge(key) {
   const parts = await kvs.get(`${key}:parts`);
   if (!parts) return null;
@@ -24,20 +30,22 @@ export const getRun = (id) => kvs.get(`run:${id}`);
 export const saveRun = (run) => kvs.set(`run:${run.id}`, { ...run, updatedAt: new Date().toISOString() });
 export const savePlan = (id, plan) => putLarge(`plan:${id}`, plan);
 export const getPlan = (id) => getLarge(`plan:${id}`);
+// Plans include the template's assignee account ids, so they are kept only while a run is active.
+export const deletePlan = (id) => deleteLarge(`plan:${id}`);
 
 const LOCK_TTL_MS = 30 * 60 * 1000;
 
 /** One active run per template epic. Returns the existing lock if another run holds it. */
-export async function acquireLock(templateKey, runId, accountId) {
+export async function acquireLock(templateKey, runId) {
   const key = `lock:${templateKey}`;
   const current = await kvs.get(key);
   if (current && current.runId !== runId && Date.parse(current.expiresAt) > Date.now()) return { ok: false, lock: current };
-  const lock = { runId, accountId, expiresAt: new Date(Date.now() + LOCK_TTL_MS).toISOString() };
+  const lock = { runId, expiresAt: new Date(Date.now() + LOCK_TTL_MS).toISOString() };
   await kvs.set(key, lock);
   return { ok: true, lock };
 }
 
-export const renewLock = (templateKey, runId, accountId) => acquireLock(templateKey, runId, accountId);
+export const renewLock = (templateKey, runId) => acquireLock(templateKey, runId);
 export const releaseLock = (templateKey) => kvs.delete(`lock:${templateKey}`);
 export const currentLock = (templateKey) => kvs.get(`lock:${templateKey}`);
 
@@ -45,10 +53,28 @@ export async function recordHistory(run) {
   const list = (await kvs.get('history')) || [];
   const entry = {
     id: run.id, template: run.templateKey, instance: run.instanceName, status: run.status,
-    approvedBy: run.approvedBy, approvedAt: run.approvedAt, newEpicKey: run.ledger?.itemMap?.[run.templateKey] || null,
+    approvedAt: run.approvedAt, newEpicKey: run.ledger?.itemMap?.[run.templateKey] || null,
     leaks: run.leak?.leaks ?? null,
   };
   await kvs.set('history', [entry, ...list.filter((e) => e.id !== run.id)].slice(0, 50));
 }
 
 export const history = async () => (await kvs.get('history')) || [];
+
+const STALE_MS = 24 * 60 * 60 * 1000;
+
+/** Delete plans of runs that were abandoned more than 24 hours ago. */
+export async function purgeStalePlans(now = Date.now()) {
+  const list = await history();
+  let changed = false;
+  for (const entry of list) {
+    if (['DONE', 'FAILED', 'ABANDONED'].includes(entry.status)) continue;
+    if (now - Date.parse(entry.approvedAt) < STALE_MS) continue;
+    await deletePlan(entry.id);
+    const run = await getRun(entry.id);
+    if (run && !['DONE', 'FAILED'].includes(run.status)) await saveRun({ ...run, status: 'ABANDONED' });
+    entry.status = 'ABANDONED';
+    changed = true;
+  }
+  if (changed) await kvs.set('history', list);
+}

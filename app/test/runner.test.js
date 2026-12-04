@@ -12,7 +12,7 @@ vi.mock('../src/services/jira.js', () => h.forward('jira', ['serverInfo', 'start
 vi.mock('../src/services/confluence.js', () => h.forward('conf', ['status', 'getPage', 'tryGetPage', 'children', 'tree', 'pagesByTitle', 'copyTree',
   'longTask', 'updatePage', 'pageUrl']));
 vi.mock('../src/services/store.js', () => h.forward('store', ['getRun', 'saveRun', 'savePlan', 'getPlan', 'acquireLock', 'renewLock', 'releaseLock',
-  'currentLock', 'recordHistory', 'history']));
+  'currentLock', 'recordHistory', 'history', 'deletePlan']));
 let fake;
 
 const { approve, preview, step } = await import('../src/runner/runner.js');
@@ -23,7 +23,7 @@ const TODAY = '2026-12-04';
 async function startRun(params = PARAMS) {
   const { plan } = await preview('KIT-1', params, { today: TODAY });
   expect(plan.errors).toEqual([]);
-  const res = await approve('KIT-1', params, plan.digest, 'user-1', { today: TODAY });
+  const res = await approve('KIT-1', params, plan.digest, { today: TODAY });
   expect(res.ok).toBe(true);
   return res.runId;
 }
@@ -31,7 +31,7 @@ async function startRun(params = PARAMS) {
 async function runToEnd(runId, maxSteps = 60) {
   let summary;
   for (let i = 0; i < maxSteps; i += 1) {
-    summary = await step(runId, 'user-1');
+    summary = await step(runId);
     if (['DONE', 'FAILED'].includes(summary.status)) return summary;
   }
   throw new Error(`Run did not finish: ${summary.status}`);
@@ -69,15 +69,25 @@ describe('runner: happy path', () => {
     expect(fake.site.remoteLinks.some((l) => l.issueKey === map['KIT-1'])).toBe(true);
     expect(fake.site.comments).toHaveLength(1);
   });
+
+  it('deletes the stored plan, which holds assignee account ids, once the run finishes', async () => {
+    const runId = await startRun();
+    expect(fake.site.kv.has(`plan:${runId}`)).toBe(true);
+    const result = await runToEnd(runId);
+    expect(fake.site.kv.has(`plan:${runId}`)).toBe(false);
+    const run = fake.site.kv.get(`run:${runId}`);
+    expect(JSON.stringify(run)).not.toMatch(/u-gone|accountId/);
+    expect(run.final).toMatchObject({ totalItems: 4, newEpicKey: result.result.newEpicKey });
+  });
 });
 
 describe('runner: interruptions and retries', () => {
   it('does not duplicate work items when a bulk create times out after creating them', async () => {
     const runId = await startRun();
-    await step(runId, 'user-1'); // APPROVED → CREATING
-    await step(runId, 'user-1'); // epic
+    await step(runId); // APPROVED → CREATING
+    await step(runId); // epic
     fake.site.faults.timeoutAfterBulkCreate = true;
-    await step(runId, 'user-1'); // children created, but the response is lost
+    await step(runId); // children created, but the response is lost
     const result = await runToEnd(runId);
     expect(result.status).toBe('DONE');
     expect(created()).toHaveLength(4);
@@ -86,7 +96,7 @@ describe('runner: interruptions and retries', () => {
 
   it('adopts a page tree copy that started but whose task id was lost, instead of copying twice', async () => {
     const runId = await startRun();
-    for (let i = 0; i < 6; i += 1) await step(runId, 'user-1');
+    for (let i = 0; i < 6; i += 1) await step(runId);
     fake.site.faults.timeoutAfterCopy = true;
     const result = await runToEnd(runId);
     expect(result.status).toBe('DONE');
@@ -114,7 +124,7 @@ describe('runner: approval guards', () => {
   it('refuses to run when the template changed after the preview', async () => {
     const { plan } = await preview('KIT-1', PARAMS, { today: TODAY });
     fake.site.issues.get('KIT-2').fields.duedate = '2027-01-11';
-    const res = await approve('KIT-1', PARAMS, plan.digest, 'user-1', { today: TODAY });
+    const res = await approve('KIT-1', PARAMS, plan.digest, { today: TODAY });
     expect(res.ok).toBe(false);
     expect(res.errors[0]).toMatch(/changed since you previewed/);
     expect(created()).toHaveLength(0);
@@ -123,7 +133,7 @@ describe('runner: approval guards', () => {
   it('allows only one active run per template', async () => {
     await startRun();
     const { plan } = await preview('KIT-1', { ...PARAMS, instanceName: 'Store 305' }, { today: TODAY });
-    const second = await approve('KIT-1', { ...PARAMS, instanceName: 'Store 305' }, plan.digest, 'user-2', { today: TODAY });
+    const second = await approve('KIT-1', { ...PARAMS, instanceName: 'Store 305' }, plan.digest, { today: TODAY });
     expect(second.ok).toBe(false);
     expect(second.errors[0]).toMatch(/already in progress/);
   });

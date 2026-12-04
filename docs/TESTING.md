@@ -1,7 +1,7 @@
 # Testing
 
 ## Automated (`cd app && npm run test:tz`)
-76 tests, run under both `Asia/Kolkata` and `UTC`.
+77 tests, run under both `Asia/Kolkata` and `UTC`.
 
 | Suite | What it covers |
 |---|---|

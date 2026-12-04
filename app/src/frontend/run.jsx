@@ -14,7 +14,7 @@ const PHASES = [
   ['CHECKING', 'Leak check'],
 ];
 const ORDER = ['APPROVED', 'CREATING', 'LINKING', 'COPYING', 'REWRITING', 'CHECKING', 'DONE'];
-const TERMINAL = ['DONE', 'FAILED'];
+const TERMINAL = ['DONE', 'FAILED', 'ABANDONED'];
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const FLAG_TEXT = {
@@ -235,6 +235,14 @@ function Progress({ run }) {
 }
 
 function Result({ run }) {
+  if (run.status === 'ABANDONED') {
+    return (
+      <SectionMessage appearance="warning" title={`Run ${run.id} was abandoned`}>
+        <Text>It was left unfinished for more than a day, so its plan was deleted.</Text>
+        <Text>Anything it created is labelled kitrerun-{run.id.toLowerCase()} so it can be found and cleaned up.</Text>
+      </SectionMessage>
+    );
+  }
   const r = run.result;
   const leak = r.leak;
   if (run.status === 'FAILED') {

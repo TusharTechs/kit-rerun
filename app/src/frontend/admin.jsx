@@ -69,7 +69,7 @@ function SampleKit({ ctx }) {
   );
 }
 
-const STATUS = { DONE: 'success', FAILED: 'removed' };
+const STATUS = { DONE: 'success', FAILED: 'removed', ABANDONED: 'moved' };
 
 function History({ rows }) {
   if (!rows.length) return <EmptyState header="No runs yet" description="Runs started from any epic's Run kit action appear here." />;

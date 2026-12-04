@@ -58,19 +58,21 @@ resolver.define('preview', safe(async ({ payload, context }) => {
   return { plan };
 }));
 
-resolver.define('approve', safe(async ({ payload, context }) => approve(issueKeyOf(context), payload.params, payload.digest, context.accountId, { today: today() })));
+resolver.define('approve', safe(async ({ payload, context }) => approve(issueKeyOf(context), payload.params, payload.digest, { today: today() })));
 
-resolver.define('step', safe(async ({ payload, context }) => ({ run: await step(payload.runId, context.accountId) })));
+resolver.define('step', safe(async ({ payload, context }) => ({ run: await step(payload.runId) })));
 
 resolver.define('getRun', safe(async ({ payload }) => {
   const run = await store.getRun(payload.runId);
   if (!run) return { error: 'Run not found.' };
-  return { run: summarize(run, await store.getPlan(payload.runId)) };
+  const active = !['DONE', 'FAILED', 'ABANDONED'].includes(run.status);
+  return { run: summarize(run, active ? await store.getPlan(payload.runId) : null) };
 }));
 
 // ----- Admin page -----
 
 resolver.define('adminContext', safe(async () => {
+  await store.purgeStalePlans();
   const [confStatus, projectList, history] = await Promise.all([conf.status(), jira.projects(), store.history()]);
   const spaceList = confStatus.connected ? await conf.spaces() : [];
   return { confluence: confStatus, projects: projectList, spaces: spaceList, history };

@@ -139,6 +139,7 @@ export function createFakeSite() {
     saveRun: async (run) => site.kv.set(`run:${run.id}`, structuredClone(run)),
     savePlan: async (id, plan) => site.kv.set(`plan:${id}`, structuredClone(plan)),
     getPlan: async (id) => structuredClone(site.kv.get(`plan:${id}`)),
+    deletePlan: async (id) => site.kv.delete(`plan:${id}`),
     acquireLock: async (key, runId) => {
       const cur = site.kv.get(`lock:${key}`);
       if (cur && cur.runId !== runId) return { ok: false, lock: cur };

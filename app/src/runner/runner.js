@@ -76,13 +76,13 @@ const copiedTitleFor = (title, params) => instanceTitle(title, params);
 
 // ---------- approve ----------
 
-export async function approve(epicKey, params, expectedDigest, accountId, { today } = {}) {
+export async function approve(epicKey, params, expectedDigest, { today } = {}) {
   const { plan, snapshot } = await preview(epicKey, params, { today });
   if (plan.errors.length) return { ok: false, errors: plan.errors };
   if (plan.digest !== expectedDigest) return { ok: false, errors: ['The kit changed since you previewed it. Review the preview again.'], plan };
 
   const id = newRunId();
-  const lock = await store.acquireLock(epicKey, id, accountId);
+  const lock = await store.acquireLock(epicKey, id);
   if (!lock.ok) return { ok: false, errors: [`Run ${lock.lock.runId} is already in progress on this template.`], activeRunId: lock.lock.runId };
 
   const kit = Object.fromEntries([snapshot.epic, ...snapshot.items].map((it) => [it.key, {
@@ -98,7 +98,6 @@ export async function approve(epicKey, params, expectedDigest, accountId, { toda
     templateKey: epicKey,
     instanceName: plan.params.instanceName,
     planDigest: plan.digest,
-    approvedBy: accountId,
     approvedAt: now,
     history: [{ status: 'APPROVED', at: now }],
     ledger: { itemMap: {}, pending: null, failedItems: [], linksDone: 0, descriptionsDone: 0, copy: {}, pageMap: {}, pages: {}, checked: 0 },
@@ -112,12 +111,12 @@ export async function approve(epicKey, params, expectedDigest, accountId, { toda
 
 // ---------- step ----------
 
-export async function step(runId, accountId) {
+export async function step(runId) {
   let run = await store.getRun(runId);
   if (!run) throw new Error(`Run ${runId} not found`);
-  if (run.status === 'DONE' || run.status === 'FAILED') return summarize(run, await store.getPlan(runId));
+  if (['DONE', 'FAILED', 'ABANDONED'].includes(run.status)) return summarize(run, null);
   const stored = await store.getPlan(runId);
-  await store.renewLock(run.templateKey, run.id, accountId);
+  await store.renewLock(run.templateKey, run.id);
 
   try {
     switch (run.status) {
@@ -137,8 +136,14 @@ export async function step(runId, accountId) {
       await store.releaseLock(run.templateKey);
     }
   }
-  await store.saveRun(run);
-  if (run.status === 'DONE' || run.status === 'FAILED') await store.recordHistory(run);
+  if (run.status === 'DONE' || run.status === 'FAILED') {
+    run.final = finalSummary(run, stored);
+    await store.saveRun(run);
+    await store.recordHistory(run);
+    await store.deletePlan(run.id);
+  } else {
+    await store.saveRun(run);
+  }
   return summarize(run, stored);
 }
 
@@ -462,13 +467,27 @@ function runComment(run, plan) {
 
 // ---------- progress summary for the UI ----------
 
+// Compact facts kept on a finished run so its result can be shown after the plan is deleted.
+function finalSummary(run, stored) {
+  const plan = stored?.plan;
+  return {
+    totalItems: plan?.items.length || 0,
+    totalLinks: plan?.links.length || 0,
+    totalPages: Object.keys(run.ledger.pageMap).length || plan?.pages.filter((p) => !p.restricted).length || 0,
+    hasRunbook: plan ? plan.pages.some((p) => !p.restricted) : !!f?.hasRunbook,
+    baseUrl: plan?.context?.baseUrl || null,
+    newEpicKey: plan ? run.ledger.itemMap[plan.items[0].key] || null : null,
+  };
+}
+
 export function summarize(run, stored) {
   const plan = stored?.plan;
-  const totalItems = plan?.items.length || 0;
-  const totalPages = Object.keys(run.ledger.pageMap).length || plan?.pages.filter((p) => !p.restricted).length || 0;
+  const f = run.final;
+  const totalItems = plan?.items.length || f?.totalItems || 0;
+  const totalPages = Object.keys(run.ledger.pageMap).length || plan?.pages.filter((p) => !p.restricted).length || f?.totalPages || 0;
   const pagesRewritten = Object.values(run.ledger.pages).filter((p) => p.state === 'rewritten' || p.state === 'unchanged').length;
-  const baseUrl = plan?.context?.baseUrl;
-  const newEpicKey = plan ? run.ledger.itemMap[plan.items[0].key] : null;
+  const baseUrl = plan?.context?.baseUrl || f?.baseUrl;
+  const newEpicKey = plan ? run.ledger.itemMap[plan.items[0].key] : f?.newEpicKey || null;
   return {
     id: run.id,
     status: run.status,
@@ -479,12 +498,12 @@ export function summarize(run, stored) {
     planDigest: run.planDigest,
     progress: {
       items: { done: Object.keys(run.ledger.itemMap).length, total: totalItems, failed: run.ledger.failedItems.length },
-      links: { done: run.ledger.linksDone, total: plan?.links.length || 0 },
+      links: { done: run.ledger.linksDone, total: plan?.links.length ?? f?.totalLinks ?? 0 },
       copy: { percent: run.ledger.copy.percent ?? null, copied: run.ledger.copy.copiedCount ?? null, expected: run.ledger.copy.expectedCount ?? null, started: !!run.ledger.copy.taskId },
       pages: { done: pagesRewritten, total: totalPages, failed: Object.values(run.ledger.pages).filter((p) => p.state === 'failed').length },
       check: { pages: run.leak?.pagesChecked || 0 },
     },
-    hasRunbook: !!plan?.pages.some((p) => !p.restricted),
+    hasRunbook: plan ? plan.pages.some((p) => !p.restricted) : !!f?.hasRunbook,
     result: {
       newEpicKey,
       newEpicUrl: newEpicKey && baseUrl ? `${baseUrl}/browse/${newEpicKey}` : null,
@@ -505,5 +524,5 @@ export async function activeRun(epicKey) {
   const lock = await store.currentLock(epicKey);
   if (!lock || Date.parse(lock.expiresAt) < Date.now()) return null;
   const run = await store.getRun(lock.runId);
-  return run && !['DONE', 'FAILED'].includes(run.status) ? run.id : null;
+  return run && !['DONE', 'FAILED', 'ABANDONED'].includes(run.status) ? run.id : null;
 }
