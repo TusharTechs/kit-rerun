@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   DynamicTable, EmptyState, Heading, Inline, Label, Link, LoadingButton, Lozenge, SectionMessage,
-  Select, Spinner, Stack, Strong, Text,
+  SectionMessageAction, Select, Spinner, Stack, Strong, Text,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 
@@ -57,6 +57,9 @@ function SampleKit({ ctx }) {
       <Inline>
         <LoadingButton appearance="primary" isLoading={!!state.busy} isDisabled={!project} onClick={load}>Create sample kit</LoadingButton>
       </Inline>
+      {!state.busy && !state.done && project && !space && ctx.confluence.connected && (
+        <Text size="small">No space chosen: only the Jira work items will be created.</Text>
+      )}
       {state.busy && <Text size="small">{state.message}</Text>}
       {state.error && <SectionMessage appearance="error"><Text>{state.error}</Text></SectionMessage>}
       {state.done && (
@@ -70,22 +73,30 @@ function SampleKit({ ctx }) {
 }
 
 const STATUS = { DONE: 'success', FAILED: 'removed', ABANDONED: 'moved' };
+const STATUS_TEXT = { DONE: 'done', FAILED: 'failed', ABANDONED: 'abandoned' };
 
-function History({ rows }) {
+const issueLink = (baseUrl, key) => (key ? <Link href={`${baseUrl}/browse/${key}`} openNewTab>{key}</Link> : '—');
+
+function leakCell(r) {
+  if (r.leaks == null) return '—';
+  return <Lozenge appearance={r.leaks === 0 ? 'success' : 'removed'}>{r.leaks === 0 ? '0 left' : `${r.leaks} left`}</Lozenge>;
+}
+
+function History({ rows, baseUrl }) {
   if (!rows.length) return <EmptyState header="No runs yet" description="Runs started from any epic's Run kit action appear here." />;
   return (
     <DynamicTable rowsPerPage={10}
-      head={{ cells: ['Run', 'Template', 'Instance', 'New epic', 'Approved', 'Status', 'Leak check'].map((c) => ({ key: c, content: c })) }}
+      head={{ cells: [['Run', 12], ['Template', 12], ['Instance', 20], ['New epic', 12], ['Approved (UTC)', 18], ['Status', 12], ['Leak check', 14]].map(([c, width]) => ({ key: c, content: c, width })) }}
       rows={rows.map((r) => ({
         key: r.id,
         cells: [
           { key: 'id', content: r.id },
-          { key: 't', content: r.template },
+          { key: 't', content: issueLink(baseUrl, r.template) },
           { key: 'i', content: r.instance },
-          { key: 'e', content: r.newEpicKey || '—' },
+          { key: 'e', content: issueLink(baseUrl, r.newEpicKey) },
           { key: 'a', content: r.approvedAt ? r.approvedAt.slice(0, 16).replace('T', ' ') : '' },
-          { key: 's', content: <Lozenge appearance={STATUS[r.status] || 'inprogress'}>{r.status.toLowerCase()}</Lozenge> },
-          { key: 'l', content: r.leaks == null ? '—' : `${r.leaks} left` },
+          { key: 's', content: <Lozenge appearance={STATUS[r.status] || 'inprogress'}>{STATUS_TEXT[r.status] || 'running'}</Lozenge> },
+          { key: 'l', content: leakCell(r) },
         ],
       }))} />
   );
@@ -94,11 +105,19 @@ function History({ rows }) {
 const App = () => {
   const [ctx, setCtx] = useState(null);
   const [error, setError] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     invoke('adminContext').then((res) => (res.error ? setError(res.error) : setCtx(res)));
-  }, []);
-  if (error) return <SectionMessage appearance="error" title="Kit Rerun settings couldn't load"><Text>{error}</Text></SectionMessage>;
-  if (!ctx) return <Spinner label="Loading" />;
+  }, [attempt]);
+  if (error) {
+    return (
+      <SectionMessage appearance="error" title="Kit Rerun settings couldn't load"
+        actions={[<SectionMessageAction key="retry" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>Try again</SectionMessageAction>]}>
+        <Text>{error}</Text>
+      </SectionMessage>
+    );
+  }
+  if (!ctx) return <Inline alignInline="center"><Spinner label="Loading Kit Rerun" /></Inline>;
   return (
     <Stack space="space.300">
       <Text>Re-run a template epic and its Confluence runbook as a new, re-dated instance with every Jira reference updated. Open any epic and choose ••• → Run kit.</Text>
@@ -106,7 +125,7 @@ const App = () => {
       <SampleKit ctx={ctx} />
       <Stack space="space.100">
         <Heading size="xsmall">Run history</Heading>
-        <History rows={ctx.history} />
+        <History rows={ctx.history} baseUrl={ctx.baseUrl} />
       </Stack>
     </Stack>
   );

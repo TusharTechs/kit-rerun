@@ -89,14 +89,19 @@ export function buildPlan(snapshot, params) {
   if (pages.length && newTitleCollision(planPages)) warnings.push('Two pages would get the same title.');
   planPages.filter((pg) => pg.restricted).forEach((pg) => warnings.push(`"${pg.title}" can't be read with your permissions and will be skipped.`));
 
-  const descriptionRefs = items.reduce((n, it) => n + scanAdf(it.description, { templateKeys, baseUrl }).length, 0);
+  // Work-item descriptions that mention kit items; listed in the preview next to the page references.
+  const descriptions = items
+    .map((it) => ({ key: it.key, references: scanAdf(it.description, { templateKeys, baseUrl }).map(strip) }))
+    .filter((d) => d.references.length);
+  const descriptionRefs = descriptions.reduce((n, d) => n + d.references.length, 0);
+  const dates = (n) => (n === 1 ? '1 date' : `${n} dates`);
 
   const flagged = [
     ...planItems.filter((i) => i.dates.duedate?.flags.includes('in-the-past') || i.dates.startdate?.flags.includes('in-the-past')),
   ];
-  if (flagged.length) warnings.push(`${flagged.length} date(s) would land in the past.`);
+  if (flagged.length) warnings.push(`${dates(flagged.length)} would land in the past.`);
   const snapped = planItems.filter((i) => [i.dates.duedate, i.dates.startdate].some((d) => d?.flags.includes('template-date-on-non-working-day')));
-  if (snapped.length) warnings.push(`${snapped.length} template date(s) fall on a non-working day and move to the next working day.`);
+  if (snapped.length) warnings.push(`${dates(snapped.length)} in the template ${snapped.length === 1 ? 'falls' : 'fall'} on a non-working day and ${snapped.length === 1 ? 'moves' : 'move'} to the next working day.`);
 
   const internalLinks = links.filter((l) => templateKeys.has(l.inwardKey) && templateKeys.has(l.outwardKey));
 
@@ -108,6 +113,7 @@ export function buildPlan(snapshot, params) {
     items: planItems,
     links: internalLinks,
     pages: planPages,
+    descriptions,
     counts: {
       items: planItems.length,
       pages: pages.length,

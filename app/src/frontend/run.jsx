@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
-  Box, Button, DatePicker, DynamicTable, EmptyState, Heading, Inline, Label, Link,
-  LoadingButton, Lozenge, ProgressBar, RadioGroup, SectionMessage, Select, Spinner, Stack, Strong,
+  Button, DatePicker, DynamicTable, EmptyState, Heading, Inline, Label, Link,
+  LoadingButton, Lozenge, ProgressBar, RadioGroup, SectionMessage, SectionMessageAction, Select, Spinner, Stack, Strong,
   Tab, TabList, TabPanel, Tabs, Text, Textfield, Toggle,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
@@ -41,8 +41,8 @@ function Form({ ctx, params, setParams, onPreview, busy }) {
   return (
     <Stack space="space.200">
       <Text>
-        <Strong>{ctx.counts.items}</Strong> work items across {ctx.counts.levels} level{ctx.counts.levels === 1 ? '' : 's'}
-        {ctx.runbook ? <> · runbook <Strong>{ctx.runbook.title}</Strong> ({ctx.counts.pages} page{ctx.counts.pages === 1 ? '' : 's'})</> : ' · no linked runbook (work items only)'}
+        This kit has <Strong>{plural(ctx.counts.items, 'work item')}</Strong> across {plural(ctx.counts.levels, 'level')}
+        {ctx.runbook ? <> and the runbook <Strong>{ctx.runbook.title}</Strong> ({plural(ctx.counts.pages, 'page')}).</> : ' and no linked runbook.'}
       </Text>
       {!ctx.runbook && (
         <SectionMessage appearance="information" title="Items only">
@@ -62,13 +62,14 @@ function Form({ ctx, params, setParams, onPreview, busy }) {
       </Stack>
 
       {ctx.variables.length > 0 && (
-        <Stack space="space.050">
-          <Text><Strong>Variables</Strong> found in this kit</Text>
+        <Stack space="space.100">
+          <Heading size="xsmall">Variables</Heading>
+          <Text size="small">Placeholders found in this kit's titles, descriptions and pages. Each one is replaced with the value you give.</Text>
           {ctx.variables.map((v) => (
-            <Inline key={v} space="space.100" alignBlock="center">
-              <Box><Text>{`{{${v}}}`}</Text></Box>
-              <Textfield defaultValue={params.variables[v] || ''} onChange={(e) => setVariable(v, e.target.value)} />
-            </Inline>
+            <Stack key={v} space="space.050">
+              <Label labelFor={`var-${v}`}>{`{{${v}}}`}</Label>
+              <Textfield id={`var-${v}`} defaultValue={params.variables[v] || ''} onChange={(e) => setVariable(v, e.target.value)} />
+            </Stack>
           ))}
         </Stack>
       )}
@@ -104,7 +105,7 @@ function Form({ ctx, params, setParams, onPreview, busy }) {
       </Inline>
 
       <Inline alignInline="end">
-        <LoadingButton appearance="primary" isLoading={busy} onClick={onPreview}>Preview changes</LoadingButton>
+        <LoadingButton appearance="primary" isLoading={busy} isDisabled={!params.instanceName.trim()} onClick={onPreview}>Preview changes</LoadingButton>
       </Inline>
     </Stack>
   );
@@ -117,7 +118,7 @@ function dateCell(d) {
 }
 
 const STATUS_LOZENGE = { rewritten: ['success', 'rewrite'], kept: ['default', 'kept'], 'not-rewritten': ['moved', 'not rewritten'], flagged: ['removed', 'flagged'] };
-const KIND = { 'macro-key': 'Jira macro', jql: 'JQL', link: 'link', 'link-text': 'link text', text: 'text', code: 'code block', title: 'title' };
+const KIND = { 'macro-key': 'Jira macro', jql: 'JQL', link: 'link', 'link-text': 'link text', text: 'text', code: 'code block', title: 'title', variable: 'variable' };
 
 function Preview({ plan, onBack, onApprove, busy }) {
   const itemRows = plan.items.map((it) => ({
@@ -128,6 +129,19 @@ function Preview({ plan, onBack, onApprove, busy }) {
       { key: 'd', content: dateCell(it.dates.duedate) },
     ],
   }));
+  const refRow = (key, where, r) => {
+    const [appearance, label] = STATUS_LOZENGE[r.status] || ['default', r.status];
+    return {
+      key,
+      cells: [
+        { key: 'p', content: where },
+        { key: 'k', content: KIND[r.kind] || r.kind },
+        { key: 'f', content: r.from },
+        { key: 's', content: <Lozenge appearance={appearance}>{label}</Lozenge> },
+        { key: 'r', content: r.reason || '' },
+      ],
+    };
+  };
   const pageRows = plan.pages.map((pg) => ({
     key: pg.id,
     cells: [
@@ -136,25 +150,17 @@ function Preview({ plan, onBack, onApprove, busy }) {
       { key: 'r', content: String(pg.references.length) },
     ],
   }));
-  const refRows = plan.pages.flatMap((pg) => [...pg.references, ...pg.kept, ...pg.notRewritten, ...pg.flagged].map((r, i) => {
-    const [appearance, label] = STATUS_LOZENGE[r.status] || ['default', r.status];
-    return {
-      key: `${pg.id}-${i}`,
-      cells: [
-        { key: 'p', content: pg.newTitle },
-        { key: 'k', content: KIND[r.kind] || r.kind },
-        { key: 'f', content: r.from },
-        { key: 's', content: <Lozenge appearance={appearance}>{label}</Lozenge> },
-        { key: 'r', content: r.reason || '' },
-      ],
-    };
-  }));
+  const refRows = [
+    ...plan.pages.flatMap((pg) => [...pg.references, ...pg.kept, ...pg.notRewritten, ...pg.flagged].map((r, i) => refRow(`${pg.id}-${i}`, pg.newTitle, r))),
+    ...(plan.descriptions || []).flatMap((d) => d.references.map((r, i) => refRow(`${d.key}-d${i}`, `${d.key} description`, r))),
+  ];
 
   return (
     <Stack space="space.200">
       <Text>
-        Plan for <Strong>{plan.params.instanceName}</Strong>: {plan.counts.items} work items, anchor {plan.anchor.from} → {plan.anchor.to}
-        {plan.counts.pages ? `, ${plural(plan.counts.pages, 'page')}, ${plural(plan.counts.references, 'reference')} to rewrite` : ''}. Nothing has been written yet.
+        <Strong>{plan.params.instanceName}</Strong> will get {plural(plan.counts.items, 'work item')}
+        {plan.counts.pages ? `, ${plural(plan.counts.pages, 'runbook page')} and ${plural(plan.counts.references, 'updated reference')}` : ''}.
+        Dates move with the anchor, {plan.anchor.from} → {plan.anchor.to}. Nothing has been written yet.
       </Text>
       <Errors list={plan.errors} />
       {plan.warnings.length > 0 && (
@@ -168,18 +174,26 @@ function Preview({ plan, onBack, onApprove, busy }) {
           <Tab>{`Pages (${plan.counts.pages})`}</Tab>
           <Tab>{`References (${refRows.length})`}</Tab>
         </TabList>
+        {/* TabPanel lays children out in a row; a Stack keeps each table full width with pagination below. */}
         <TabPanel>
-          <DynamicTable rowsPerPage={10} head={{ cells: [{ key: 'k', content: 'Template' }, { key: 's', content: 'New summary' }, { key: 'd', content: 'Due date' }] }} rows={itemRows} />
+          <Stack grow="fill">
+            <DynamicTable rowsPerPage={10} isFixedSize
+              head={{ cells: [{ key: 'k', content: 'Template', width: 18 }, { key: 's', content: 'New summary', width: 44 }, { key: 'd', content: 'Due date', width: 38 }] }} rows={itemRows} />
+          </Stack>
         </TabPanel>
         <TabPanel>
-          {pageRows.length
-            ? <DynamicTable head={{ cells: [{ key: 'o', content: 'Template page' }, { key: 'n', content: 'New page' }, { key: 'r', content: 'References' }] }} rows={pageRows} />
-            : <EmptyState header="No runbook" description="This kit has no linked Confluence pages. Only work items will be created." />}
+          <Stack grow="fill">
+            {pageRows.length
+              ? <DynamicTable isFixedSize head={{ cells: [{ key: 'o', content: 'Template page', width: 42 }, { key: 'n', content: 'New page', width: 42 }, { key: 'r', content: 'References', width: 16 }] }} rows={pageRows} />
+              : <EmptyState header="No runbook" description="This kit has no linked Confluence pages. Only work items will be created." />}
+          </Stack>
         </TabPanel>
         <TabPanel>
-          {refRows.length
-            ? <DynamicTable rowsPerPage={12} head={{ cells: [{ key: 'p', content: 'Page' }, { key: 'k', content: 'Where' }, { key: 'f', content: 'Reference' }, { key: 's', content: 'Action' }, { key: 'r', content: 'Why' }] }} rows={refRows} />
-            : <EmptyState header="No references" description="The runbook doesn't mention any work item in this kit." />}
+          <Stack grow="fill">
+            {refRows.length
+              ? <DynamicTable rowsPerPage={12} isFixedSize head={{ cells: [{ key: 'p', content: 'In', width: 34 }, { key: 'k', content: 'Kind', width: 14 }, { key: 'f', content: 'Reference', width: 18 }, { key: 's', content: 'Action', width: 14 }, { key: 'r', content: 'Why', width: 20 }] }} rows={refRows} />
+              : <EmptyState header="No references" description="Nothing in the runbook or descriptions mentions a work item in this kit." />}
+          </Stack>
         </TabPanel>
       </Tabs>
       <Text size="small">New keys are assigned when the work items are created; the result lists every one.</Text>
@@ -215,7 +229,7 @@ function Progress({ run }) {
   const done = PHASES.filter(([ph]) => phaseState(run, ph) === 'done').length;
   return (
     <Stack space="space.150">
-      <Text>Run <Strong>{run.id}</Strong> · {run.instanceName} · plan {run.planDigest}</Text>
+      <Text>Creating <Strong>{run.instanceName}</Strong> · run {run.id}</Text>
       <ProgressBar value={done / PHASES.length} ariaLabel="Run progress" />
       {PHASES.map(([ph, label]) => {
         const s = phaseState(run, ph);
@@ -278,7 +292,7 @@ function Result({ run }) {
       </Inline>
       {leak?.details?.length > 0 && (
         <DynamicTable rowsPerPage={8}
-          head={{ cells: [{ key: 'w', content: 'Where' }, { key: 'k', content: 'Kind' }, { key: 'f', content: 'Reference' }, { key: 'n', content: 'Note' }] }}
+          head={{ cells: [{ key: 'w', content: 'In', width: 40 }, { key: 'k', content: 'Kind', width: 16 }, { key: 'f', content: 'Reference', width: 18 }, { key: 'n', content: 'Note', width: 26 }] }}
           rows={leak.details.map((d, i) => ({ key: String(i), cells: [{ key: 'w', content: d.page || d.item }, { key: 'k', content: KIND[d.kind] || d.kind }, { key: 'f', content: d.from }, { key: 'n', content: d.note || 'still points at the template' }] }))} />
       )}
       {notes.length > 0 && (
@@ -298,6 +312,7 @@ const App = () => {
   const [run, setRun] = useState(null);
   const [busy, setBusy] = useState(false);
   const [approveErrors, setApproveErrors] = useState([]);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     invoke('runContext').then(async (res) => {
@@ -318,7 +333,7 @@ const App = () => {
         keepAssignees: true,
       });
     });
-  }, []);
+  }, [attempt]);
 
   // Drive the run: one bounded step per call until it finishes.
   useEffect(() => {
@@ -355,7 +370,21 @@ const App = () => {
     setRun(r.run);
   };
 
-  if (error) return <SectionMessage appearance="error" title="Kit Rerun couldn't continue"><Text>{error}</Text></SectionMessage>;
+  const retry = () => {
+    setError(null);
+    // A running run picks up where it stopped; otherwise reload the kit.
+    if (run) setRun({ ...run }); else if (!ctx) setAttempt((n) => n + 1);
+  };
+
+  if (error) {
+    return (
+      <SectionMessage appearance="error" title="Kit Rerun couldn't continue"
+        actions={[<SectionMessageAction key="retry" onClick={retry}>Try again</SectionMessageAction>]}>
+        <Text>{error}</Text>
+        {run && <Text>Nothing is lost: the run resumes from its last completed step.</Text>}
+      </SectionMessage>
+    );
+  }
   if (run) {
     return (
       <Stack space="space.200">
@@ -367,7 +396,7 @@ const App = () => {
   if (!ctx || !params) return <Inline alignInline="center"><Spinner label="Reading the kit" /></Inline>;
   return (
     <Stack space="space.200">
-      <Heading size="small">{plan ? 'Preview' : `Run kit: ${ctx.epic.key} ${ctx.epic.summary}`}</Heading>
+      <Heading size="small">{plan ? 'Preview' : `${ctx.epic.key} · ${ctx.epic.summary}`}</Heading>
       <Errors list={approveErrors} />
       {plan
         ? <Preview plan={plan} busy={busy} onBack={() => { setPlan(null); setApproveErrors([]); }} onApprove={doApprove} />

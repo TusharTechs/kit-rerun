@@ -63,7 +63,8 @@ describe('buildPlan', () => {
   });
 
   it('flags weekend template dates that will move', () => {
-    expect(plan.warnings.join(' ')).toMatch(/non-working day/);
+    expect(plan.warnings.join(' ')).toMatch(/^1 date in the template falls on a non-working day and moves|\d+ dates in the template fall on a non-working day and move/m);
+    expect(plan.warnings.join(' ')).not.toMatch(/\(s\)/);
   });
 
   it('only remaps links between items inside the kit', () => {

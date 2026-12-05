@@ -75,6 +75,8 @@ describe('runner: happy path', () => {
     const result = await runToEnd(await startRun());
     expect(plan.counts.references).toBeGreaterThan(0);
     expect(result.result.references).toBe(plan.counts.references);
+    // Description references are listed in the preview, not only counted.
+    expect(plan.descriptions).toEqual([{ key: 'KIT-3', references: [expect.objectContaining({ from: 'KIT-2', status: 'rewritten' })] }]);
   });
 
   it('deletes the stored plan, which holds assignee account ids, once the run finishes', async () => {

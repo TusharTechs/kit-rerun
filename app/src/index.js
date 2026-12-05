@@ -73,9 +73,9 @@ resolver.define('getRun', safe(async ({ payload }) => {
 
 resolver.define('adminContext', safe(async () => {
   await store.purgeStalePlans();
-  const [confStatus, projectList, history] = await Promise.all([conf.status(), jira.projects(), store.history()]);
+  const [confStatus, projectList, history, info] = await Promise.all([conf.status(), jira.projects(), store.history(), jira.serverInfo()]);
   const spaceList = confStatus.connected ? await conf.spaces() : [];
-  return { confluence: confStatus, projects: projectList, spaces: spaceList, history };
+  return { confluence: confStatus, projects: projectList, spaces: spaceList, history, baseUrl: info.baseUrl };
 }));
 
 resolver.define('sampleIssues', safe(async ({ payload }) => createSampleIssues(payload.projectKey, { today: today() })));
