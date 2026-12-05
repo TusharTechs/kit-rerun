@@ -290,9 +290,11 @@ async function linkStep(run, stored) {
     && scanAdf(kit[it.key].description, { templateKeys, baseUrl: plan.context.baseUrl }).length);
   if (run.ledger.descriptionsDone < needing.length) {
     for (const it of needing.slice(run.ledger.descriptionsDone, run.ledger.descriptionsDone + DESCRIPTIONS_PER_STEP)) {
-      const { doc } = rewriteAdf(kit[it.key].description, { keyMap: map, variables: plan.params.variables, baseUrl: plan.context.baseUrl });
+      const { doc, report } = rewriteAdf(kit[it.key].description, { keyMap: map, variables: plan.params.variables, baseUrl: plan.context.baseUrl });
       await jira.updateIssue(map[it.key], { description: doc });
       run.ledger.descriptionsDone += 1;
+      run.ledger.descriptionRefs = (run.ledger.descriptionRefs || 0)
+        + report.filter((r) => r.status === 'rewritten' && r.kind !== 'variable').length;
     }
     return run;
   }
@@ -508,7 +510,8 @@ export function summarize(run, stored) {
       newEpicKey,
       newEpicUrl: newEpicKey && baseUrl ? `${baseUrl}/browse/${newEpicKey}` : null,
       newRunbookUrl: run.ledger.copy.newRootUrl || null,
-      references: Object.values(run.ledger.pages).reduce((n, p) => n + (p.rewritten || 0), 0),
+      // Same scope as the preview's count: runbook pages plus work-item descriptions.
+      references: Object.values(run.ledger.pages).reduce((n, p) => n + (p.rewritten || 0), 0) + (run.ledger.descriptionRefs || 0),
       leak: run.leak,
       degraded: run.ledger.degraded || [],
       failedItems: run.ledger.failedItems,

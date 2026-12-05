@@ -70,6 +70,13 @@ describe('runner: happy path', () => {
     expect(fake.site.comments).toHaveLength(1);
   });
 
+  it('reports the same number of updated references as the preview promised', async () => {
+    const { plan } = await preview('KIT-1', PARAMS, { today: TODAY });
+    const result = await runToEnd(await startRun());
+    expect(plan.counts.references).toBeGreaterThan(0);
+    expect(result.result.references).toBe(plan.counts.references);
+  });
+
   it('deletes the stored plan, which holds assignee account ids, once the run finishes', async () => {
     const runId = await startRun();
     expect(fake.site.kv.has(`plan:${runId}`)).toBe(true);
