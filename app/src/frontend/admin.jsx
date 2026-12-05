@@ -16,7 +16,7 @@ function ConfluenceStatus({ status }) {
   return (
     <SectionMessage appearance="warning" title="Not connected to Confluence yet">
       <Text>Work items can be re-run, but runbooks can't be copied until Kit Rerun is also added to Confluence on this site.</Text>
-      <Text>As a site admin, open Confluence → Apps → Manage apps and add Kit Rerun, then reload this page.</Text>
+      <Text>As a site admin, open the Kit Rerun installation link again, choose this site, tick Confluence and install. Then reload this page.</Text>
     </SectionMessage>
   );
 }

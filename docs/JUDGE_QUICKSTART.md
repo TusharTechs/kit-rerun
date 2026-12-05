@@ -3,9 +3,13 @@
 You need an Atlassian Cloud site with **Jira and Confluence**, and to be a **site admin**. The Forge demo sites used for judging qualify.
 
 ## 1. Install (about 1 min)
-1. Open the installation link: **`<installation link — added at submission>`**. Choose your site and approve the permissions.
-2. Make sure Kit Rerun is also connected to **Confluence** on the same site. Kit Rerun is one app with Jira as the main product and Confluence added second. Step 2 below shows whether it is connected.
-<!-- Exact Confluence connection steps are confirmed by the second-site install test before submission. -->
+1. Open the installation link: **`<installation link — added at submission>`** and click **Get app**.
+2. In the install dialog:
+   - **Select a site** to install on.
+   - Under *Select any additional Atlassian apps that you would like to connect this app to*, **tick Confluence**. Kit Rerun is one app: Jira is the main product and Confluence is connected in the same step.
+3. Click **Install**. Jira and then Confluence each show "Installation successful" (about 40 seconds).
+
+If Confluence was left unticked, the admin page in step 2 says "Not connected to Confluence yet". Open the installation link again, choose the same site, tick Confluence and install.
 
 ## 2. Load the sample kit (about 1 min)
 1. Go to **Jira → Settings (⚙) → Apps** and choose **Kit Rerun** in the left menu.

@@ -1,7 +1,7 @@
 # Testing
 
 ## Automated (`cd app && npm run test:tz`)
-80 tests, run under both `Asia/Kolkata` and `UTC`.
+81 tests, run under both `Asia/Kolkata` and `UTC`.
 
 | Suite | What it covers |
 |---|---|
@@ -25,9 +25,22 @@ Run in a real browser, against the development build, on a provisioned Forge dem
 | New instance (Store 305), close the dialog mid-run, reopen | Run resumed and finished; leak check 0; 1 reference outside the kit kept |
 | Run kit on a seeded epic not made by the sample loader (14 items, linked 4-page requirements runbook) | 14 work items created, 4 pages copied, **leak check 0**; titles prefixed with the instance name |
 
+## Install on a second site (2026-12-05)
+A new Atlassian Cloud site with Jira and Confluence, created for this test, with nothing but a Scrum space and the Confluence space created with the site. Kit Rerun was installed from the production installation link, exactly as a judge would.
+
+| Check | Result |
+|---|---|
+| Install dialog | Site picker plus a **Confluence** checkbox ("additional Atlassian apps to connect"). With it ticked, Jira and Confluence both reported "Installation successful" in about 40 seconds |
+| Admin page straight after install | "Connected to Jira and Confluence"; the new project and both spaces listed |
+| Load sample kit into a Scrum project and the site's software space | Epic, 14 tasks, 2 sub-tasks, a link and a 5-page runbook created in about 30 seconds |
+| Run kit on the sample (Store 212) | 17 work items created, 5 pages copied, **leak check 0**; 1 reference outside the kit kept, 2 in code blocks left as written; finished in under a minute |
+| Open the new runbook | Heading reads "Opening store 212 in Pune"; the JQL table lists the new work items |
+
+One fix came out of this test: the preview counted references in work-item descriptions but the result did not (26 vs 24). The result now counts both, and a runner test checks that the two numbers match.
+
 ## Feasibility spike (2026-11-29/30)
 Before the build, a throwaway app proved the riskiest premise on a live site: a Jira-installed app copying a Confluence page tree and rewriting references that keep rendering after a browser edit. See [spikes/cross-product-copy/FINDINGS.md](../spikes/cross-product-copy/FINDINGS.md).
 
 ## Not yet covered
-- An install through a sharing link on a second site.
+- Connecting Confluence after an install that left it unticked.
 - A page restricted for a second real user. This is covered only by the mocked runner test.
